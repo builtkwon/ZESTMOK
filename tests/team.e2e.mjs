@@ -154,6 +154,7 @@ try {
   const eStart = async () => { await Ex.evaluate(() => teamStart()); for (const p of E2) await p.waitForFunction(() => TM.started && !gameOver && board.flat().every(v => !v), null, W); };
   await eStart(); await four(); await emv(7, 7);
   await Ey.waitForFunction(() => document.querySelector('.egg') && document.querySelector('.egg').textContent.includes(EGG_TAPS + '번 내리쳐라!') && document.querySelector('.stone.egg-blink'), null, W);
+  ok('flip: picked player name on top for both', (await Promise.all(E2.map(p => p.evaluate(() => document.querySelector('.egg-who').textContent === 'Ey님 지명!')))).every(Boolean));
   ok('flip: tapper (white) gets the tap challenge, five not placed yet', await Ex.evaluate(() => board[7][7] === 0 && !gameOver));
   ok('flip: the other side watches', await Ex.waitForFunction(() => document.querySelector('.egg') && document.querySelector('.egg').textContent.includes('Ey님이 상을 엎으려 합니다!') && !document.querySelector('.egg-quit'), null, W).then(() => true, () => false));
   await Ex.evaluate(() => handleClick(0, 0)); await Ex.waitForTimeout(300);
