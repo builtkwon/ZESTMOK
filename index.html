@@ -387,6 +387,7 @@
   .egg-bar { width: min(80vw, 420px); height: 22px; margin: 14px auto 8px; border: 2px solid #fff; border-radius: 12px; overflow: hidden; background: rgba(0,0,0,0.5); }
   .egg-bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #f1c40f, #c0392b); }
   .egg-sub { font-size: 20px; min-height: 1.2em; }
+  .egg-who { font-size: 24px; color: #f1c40f; margin-bottom: 6px; }
   .egg-num { font-size: 40px; min-height: 1.2em; }
   .egg-quit { position: absolute; bottom: 10vh; left: 50%; transform: translateX(-50%); font: 700 16px/1 var(--font-sans); color: #fff; background: rgba(0,0,0,0.55); border: 2px solid #fff; border-radius: 20px; padding: 10px 22px; cursor: pointer; touch-action: manipulation; }
   .egg img { display: block; max-width: 70vw; max-height: 40vh; border-radius: 10px; margin: 10px auto 0; box-shadow: 0 0 40px #c0392b; }
@@ -2168,7 +2169,7 @@ async function flipBack(wrap, rm) { // the board reassembles
 function makesFive(r, c, p) { board[r][c] = p; const w = checkWin(r, c); board[r][c] = 0; return !!w; }
 
 // Table flip (rooms, unless the room was made with "상 엎기 없음"): a move that would make five first blinks, and the
-// losing team's next player gets "300번 내리쳐라!" (PC 100번) + 3, 2, 1, then EGG_MS of taps anywhere.
+// losing team's player picked at random (online only) gets "300번 내리쳐라!" (PC 100번) + 3, 2, 1, then EGG_MS of taps anywhere.
 // EGG_TAPS taps = the table flips: game void (score unchanged), new game with the same teams. Fewer (or 포기하기) = the five stands.
 // Once per game: the replayed game after a flip has none either (TM.eggUsed resets when the host starts from the lobby).
 document.addEventListener('gesturestart', e => e.preventDefault()); // iOS Safari ignores user-scalable=no for pinch zoom
@@ -2178,8 +2179,8 @@ const pause = (ms) => new Promise(r => setTimeout(r, ms));
 // host: called from tmHostMove before a five is placed; false = no flip, place it
 function tmHostEggStart(team, d) {
   if (TM.flipOff || TM.eggUsed) return false;
-  const tapper = TeamLogic.mover(TM.players, TeamLogic.advance(TM.turn));
-  if (!tapper || !tapper.online) return false;
+  const lose = TM.players.filter(p => p.team === 3 - team && p.online), tapper = lose[Math.floor(Math.random() * lose.length)];
+  if (!tapper) return false;
   clockStop(); TM.eggUsed = true; tmBroadcast(); // guests' clocks stop too
   TM.egg = {team, row: d.row, col: d.col, tapper: tapper.id, timer: setTimeout(() => tmHostEggEnd(false), EGG_HOST_MS)};
   tmEggSend({type: 'egg', phase: 'start', row: d.row, col: d.col, team, tapper: tapper.id});
@@ -2224,8 +2225,9 @@ async function tmEggRun(d) {
   const blink = addStoneElement(d.row, d.col, d.team, false, false); blink.classList.add('egg-blink');
   const ui = document.body.appendChild(document.createElement('div'));
   ui.className = 'egg'; ui.setAttribute('role', 'alert');
-  ui.innerHTML = `<div class="egg-box"><div></div><div class="egg-bar"><i></i></div><div class="egg-sub"></div><div class="egg-num"></div></div>`;
-  ui.querySelector('.egg-box div').textContent = me ? `${EGG_TAPS}번 내리쳐라!` : `${who}님이 상을 엎으려 합니다!`;
+  ui.innerHTML = `<div class="egg-box"><div class="egg-who"></div><div class="egg-title"></div><div class="egg-bar"><i></i></div><div class="egg-sub"></div><div class="egg-num"></div></div>`;
+  ui.querySelector('.egg-who').textContent = `${who}님 지명!`; // the picked player's name, on top for everyone
+  ui.querySelector('.egg-title').textContent = me ? `${EGG_TAPS}번 내리쳐라!` : `${who}님이 상을 엎으려 합니다!`;
   const num = ui.querySelector('.egg-num'), sub = ui.querySelector('.egg-sub'), bar = ui.querySelector('.egg-bar i'), box = ui.querySelector('.egg-box');
   const E = TM.eggUI = {me, bar, end: null};
   announce(me ? `상대가 이기기 직전입니다. 10초 안에 화면을 ${EGG_TAPS}번 두드리면 상을 엎을 수 있습니다` : `${who}님이 상을 엎으려 합니다`);

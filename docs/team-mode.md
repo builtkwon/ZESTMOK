@@ -85,7 +85,7 @@ turn: {team: 1|2, idx: {1: n, 2: n}}        // 팀별 로테이션 포인터
 
 ## 상 엎기 (방)
 
-- 방장이 `tmHostMove`에서 5목이 되는 수를 받으면 바로 두지 않고 `tmHostEggStart`: 시계를 멈추고, 질 팀의 다음 차례 사람(`mover(advance(turn))`, 접속 중일 때만)을 tapper로 정해 `{type:'egg', phase:'start', row, col, team, tapper}`를 모두에게 보냄.
+- 방장이 `tmHostMove`에서 5목이 되는 수를 받으면 바로 두지 않고 `tmHostEggStart`: 시계를 멈추고, 질 팀의 접속 중인 사람 중 무작위 1명을 tapper로 정해 `{type:'egg', phase:'start', row, col, team, tapper}`를 모두에게 보냄.
 - tapper는 자기 기기 기준(`EGG_TAPS`: 터치 300, PC 100)으로 두드리고, 0.15초마다 `egg-tap {left}`(남은 비율)를 방장에게 보냄 → 방장이 `phase:'prog'`로 중계(다른 사람의 게이지). 끝나면 `egg-end {ok}`. 방장은 17초(`EGG_HOST_MS`) 안에 답이 없으면 실패로 처리.
 - `phase:'end'` 후 성공이면 1.9초 뒤 같은 팀으로 새 판(전적 그대로), 실패면 1.8초 뒤 5목을 놓음(`tmHostPlace`).
 - 진행 중에는 착수·투표 시작을 받지 않음. 한 판에 1회(`TM.eggUsed`, 로비에서 시작할 때만 초기화). 방을 만들 때 `상 엎기 없음`(`TM.flipOff`)이면 없음. 둘 다 스냅샷에 실려 방장 승계 뒤에도 유지.
