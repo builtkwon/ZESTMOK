@@ -8,6 +8,7 @@ for (const [name,opts] of [['desktop',{viewport:{width:1280,height:800}}],['mobi
   p.on('pageerror',e=>errs.push(e.message)); p.on('response',r=>{if(r.status()>=400)bad.push(r.url())}); p.on('requestfailed',r=>bad.push(r.url()));
   const dialogs=[]; p.on('dialog',d=>{dialogs.push(d.message());d.message().includes('항복')?d.accept():d.dismiss()});
   await p.goto(url); await p.waitForTimeout(300);
+  ok(name+' no page zoom: viewport user-scalable=no + touch-action manipulation', await p.evaluate(()=>document.querySelector('meta[name=viewport]').content.includes('user-scalable=no')&&getComputedStyle(document.documentElement).touchAction==='manipulation'));
   ok(name+' no external requests/failures', bad.length===0 && true); if(bad.length)console.log(bad);
   ok(name+' mode overlay focused', await p.evaluate(()=>document.activeElement.classList.contains('mode-card')));
   ok(name+' background inert', await p.evaluate(()=>document.querySelector('.game-layout').inert));
@@ -50,7 +51,8 @@ for (const [name,opts] of [['desktop',{viewport:{width:1280,height:800}}],['mobi
   // boss: refuses draw and resign, always
   const rf=await p.evaluate(()=>{setLevel('boss');gameOver=false;aiThinking=false;initBoard();board[7][5]=board[7][6]=board[7][7]=2;humanPlayer=1;aiPlayer=2;currentPlayer=1;ctlRender();offerDraw();const d=document.getElementById('vote-note').textContent;resign();return {d,r:document.getElementById('vote-note').textContent,over:gameOver};});
   ok(name+' boss refuses draw and resign', rf.d.includes('무승부를 거절')&&rf.r.includes('항복을 거절')&&!rf.over);
-  ok(name+' boss takes a draw when it has no line left', await p.evaluate(()=>{aiVotes=0;initBoard();gameOver=false;ctlRender();offerDraw();const r=gameOver&&document.getElementById('modal-sub').textContent.includes('수가 안 보이나 보군');closeOverlay();gameOver=false;return r;}));
+  ok(name+' boss refuses a draw on an empty board', await p.evaluate(()=>{aiVotes=0;initBoard();gameOver=false;ctlRender();offerDraw();return !gameOver&&document.getElementById('vote-note').textContent.includes('무승부를 거절');}));
+  ok(name+' boss takes a draw only when nobody can make five', await p.evaluate(()=>{aiVotes=0;initBoard();for(let r=0;r<BOARD_SIZE;r++)for(let c=0;c<BOARD_SIZE;c++)board[r][c]=(c+2*r)%4<2?1:2;gameOver=false;ctlRender();offerDraw();const r=gameOver&&document.getElementById('modal-sub').textContent.includes('수가 안 보이나 보군');closeOverlay();initBoard();gameOver=false;return r;}));
   // easter egg: boss about to make five -> 300 taps (PC 100) in 10 s flips the table (void game, same colours, score unchanged)
   const egg=async(n)=>{await p.evaluate(()=>{initBoard();scores={1:0,2:0};for(const c of [3,4,5,6])board[7][c]=2;for(const c of [3,4,5,6])board[9][c]=1;board[0][0]=1;refreshStones();currentPlayer=2;bossEgg({row:7,col:7});});
     ok(name+' egg: stone blinks + "300번 내리쳐라!" (PC 100번)', await p.evaluate((n)=>!!document.querySelector('.stone.egg-blink')&&EGG_TAPS===n&&document.querySelector('.egg').textContent.includes(n+'번 내리쳐라!'),name==='desktop'?100:300));
@@ -68,6 +70,7 @@ for (const [name,opts] of [['desktop',{viewport:{width:1280,height:800}}],['mobi
     ok(name+' egg: clicks + Space both count (40/100 -> gauge 60%)', await p.evaluate(()=>Math.round(parseFloat(document.querySelector('.egg-bar i').style.width))===60));
     await p.waitForTimeout(13000);
     ok(name+' egg 40 of 100 taps: boss laughs then wins', await p.evaluate(()=>!document.querySelector('.egg')&&gameOver&&board[7][7]===2&&scores[2]===1)); }
+  await p.waitForTimeout(2500); // the win overlay of the last egg run opens late: let it open before closing it
   await p.evaluate(()=>{closeOverlay();setLevel('hard');gameOver=false;aiThinking=false;initBoard();board[6][6]=1;board[7][7]=2;refreshStones();});
   await p.evaluate(()=>newGame()); ok(name+' confirm on leaving AI game', dialogs.some(m=>m.includes('종료')));
   ok(name+' still in game after cancel', await p.evaluate(()=>board.flat().filter(Boolean).length===2));
