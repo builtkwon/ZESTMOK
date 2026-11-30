@@ -144,5 +144,44 @@ try {
   for (const p of V3) await p.waitForFunction(() => gameOver && TM.result && TM.result.winner === 1 && TM.result.reason === 'resign', null, W);
   ok('solo resign: immediate loss', true);
   ok('no page errors (votes)', V.reduce((n, p) => n + p.errs.length, 0) === 0);
+  // table flip (1:1): black's five waits; white (next mover) taps EGG_TAPS -> void game, same teams; once per game
+  const Ex = await mk('Ex'), Ey = await mk('Ey'), E2 = [Ex, Ey];
+  for (const p of E2) p.on('dialog', d => d.accept());
+  await Ex.evaluate(() => teamCreate(1)); await Ex.waitForFunction(() => TM && TM.joined, null, W);
+  await join(Ey, await Ex.evaluate(() => TM.code)); await Ex.waitForFunction(() => TM.players.length === 2, null, W);
+  const emv = async (r, c) => { for (const p of E2) if (await p.evaluate(() => tmMyTurn())) { const n = await p.evaluate(() => board.flat().filter(Boolean).length); await p.evaluate(([r, c]) => handleClick(r, c), [r, c]); return n; } throw new Error('nobody to move'); };
+  const four = async () => { for (let i = 0; i < 4; i++) { let n = await emv(7, 3 + i); await E2[0].waitForFunction(n => board.flat().filter(Boolean).length === n + 1, n, W); n = await emv(9, 3 + i); await E2[0].waitForFunction(n => board.flat().filter(Boolean).length === n + 1, n, W); } };
+  const eStart = async () => { await Ex.evaluate(() => teamStart()); for (const p of E2) await p.waitForFunction(() => TM.started && !gameOver && board.flat().every(v => !v), null, W); };
+  await eStart(); await four(); await emv(7, 7);
+  await Ey.waitForFunction(() => document.querySelector('.egg') && document.querySelector('.egg').textContent.includes(EGG_TAPS + '번 내리쳐라!') && document.querySelector('.stone.egg-blink'), null, W);
+  ok('flip: tapper (white) gets the tap challenge, five not placed yet', await Ex.evaluate(() => board[7][7] === 0 && !gameOver));
+  ok('flip: the other side watches', await Ex.waitForFunction(() => document.querySelector('.egg') && document.querySelector('.egg').textContent.includes('Ey님이 상을 엎으려 합니다!') && !document.querySelector('.egg-quit'), null, W).then(() => true, () => false));
+  await Ex.evaluate(() => handleClick(0, 0)); await Ex.waitForTimeout(300);
+  ok('flip: no moves during the flip', await Ex.evaluate(() => board[0][0] === 0));
+  await Ey.waitForTimeout(4400); await Ey.evaluate(() => { const u = document.querySelector('.egg'); for (let i = 0; i < EGG_TAPS / 2; i++) u.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); });
+  ok('flip: watcher sees the tapper\'s gauge drop', await Ex.waitForFunction(() => { const w = parseFloat(document.querySelector('.egg-bar i').style.width); return w > 30 && w < 70; }, null, W).then(() => true, () => false));
+  await Ey.evaluate(() => { const u = document.querySelector('.egg'); for (let i = 0; i < EGG_TAPS; i++) u.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); });
+  for (const p of E2) await p.waitForFunction(() => !document.querySelector('.egg') && TM.started && !gameOver && board.flat().every(v => !v) && scores[1] === 0 && scores[2] === 0 && TM.turn.team === 1, null, W);
+  ok('flip done: void game, new game, same teams, score unchanged', true);
+  await four(); await emv(7, 7);
+  for (const p of E2) await p.waitForFunction(() => gameOver && TM.result && TM.result.winner === 1 && board[7][7] === 1, null, W);
+  ok('once per game: the replayed game has no flip', await Ey.evaluate(() => !document.querySelector('.egg')));
+  // from the lobby again: flip is back; 포기하기 -> the five stands
+  await Ex.evaluate(() => tmRematch()); for (const p of E2) await p.waitForFunction(() => !TM.started, null, W);
+  await eStart(); await four(); await emv(7, 7);
+  await Ey.waitForFunction(() => document.querySelector('.egg-quit'), null, W); await Ey.click('.egg-quit');
+  for (const p of E2) await p.waitForFunction(() => gameOver && TM.result && TM.result.winner === 1 && board[7][7] === 1 && !document.querySelector('.egg'), null, W);
+  ok('flip given up: five placed, black wins', await Ex.evaluate(() => scores[1] === 2));
+  ok('no page errors (flip)', E2.reduce((n, p) => n + p.errs.length, 0) === 0);
+  // "상 엎기 없음" room: the five wins at once
+  const Fx = await mk('Fx'), Fy = await mk('Fy');
+  ok('상 엎기 없음 unchecked by default', await Fx.evaluate(() => !document.getElementById('team-noflip').checked));
+  await Fx.check('#team-noflip'); await Fx.evaluate(() => teamCreate(1)); await Fx.waitForFunction(() => TM && TM.joined, null, W);
+  await join(Fy, await Fx.evaluate(() => TM.code)); await Fx.waitForFunction(() => TM.players.length === 2, null, W);
+  ok('no-flip room: rule shows 상 엎기 없음 (guest too)', (await Fy.textContent('#team-rule')).endsWith('상 엎기 없음'));
+  E2.splice(0, 2, Fx, Fy); await Fx.evaluate(() => teamStart()); for (const p of E2) await p.waitForFunction(() => TM.started && !gameOver, null, W);
+  await four(); await emv(7, 7);
+  for (const p of E2) await p.waitForFunction(() => gameOver && TM.result && TM.result.winner === 1, null, W);
+  ok('no-flip room: no tap challenge', await Fy.evaluate(() => !document.querySelector('.egg')));
 } catch (e) { console.error(e); process.exitCode = 1; for (const p of [A, C]) console.log(await p.evaluate(() => JSON.stringify({ role: TM.role, migr: TM.migr, busy: TM.busy, peer: !!TM.peer, conn: !!TM.conn, h: TM.hostId, p: TM.players.map(x => x.name + x.online) })).catch(e => String(e))); }
 await b.close();
