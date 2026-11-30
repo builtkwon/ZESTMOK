@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>ZESTMOK - 오목</title>
 <meta name="description" content="ZEST와 함께하는 오목 대전">
 <meta name="theme-color" content="#161616">
@@ -380,6 +380,7 @@
   /* boss easter egg: "300번 내리쳐라!" (bossEgg) */
   .stone.egg-blink { animation: eggBlink 0.5s steps(2, jump-none) infinite; }
   @keyframes eggBlink { 50% { opacity: 0.15; } }
+  html { touch-action: manipulation; } /* no double-tap zoom (fast tapping got the page stuck zoomed in) */
   .egg { position: fixed; inset: 0; z-index: 60; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; background: rgba(0,0,0,0.25); display: flex; justify-content: center; align-items: flex-start; padding-top: 12vh; }
   .egg-box { text-align: center; color: #fff; font: 700 28px/1.2 var(--font-sans); text-shadow: 0 0 12px #c0392b, 0 2px 6px #000; pointer-events: none; }
   .egg-bar { width: min(80vw, 420px); height: 22px; margin: 14px auto 8px; border: 2px solid #fff; border-radius: 12px; overflow: hidden; background: rgba(0,0,0,0.5); }
@@ -1982,7 +1983,7 @@ function flash(msg) {
 function flashForbidden() { flash('금수 (쌍삼 · 장목) 자리입니다'); }
 
 // ─── DRAW OFFER / RESIGN ──────────────────────────────────────
-// AI: the AI agrees to a draw when it has no line with 3+ stones left. Rooms: host-run vote (tmHostVote*).
+// AI: the AI agrees to a draw when it has no line with 3+ stones left; the boss only when nobody can make five any more. Rooms: host-run vote (tmHostVote*).
 const VOTE_MAX = 2; // draw offers per player per game (resign is not counted)
 let VOTE_MS = 20000; // vote answer time; tests shorten it
 let aiVotes = 0;
@@ -2012,7 +2013,7 @@ function offerDraw() {
   if (gameMode === 'team') return tmVoteStart('draw');
   aiVotes++;
   const boss = aiLevel === 'boss';
-  if (TeamLogic.bestWindow(board, aiPlayer) > 2) { ctlRender(); return note(boss ? '원준이 무승부를 거절했습니다 — 끝까지 둬라!' : 'AI가 무승부를 거절했습니다 — 게임이 계속됩니다!'); }
+  if (boss ? !noMoveLeft() : TeamLogic.bestWindow(board, aiPlayer) > 2) { ctlRender(); return note(boss ? '원준이 무승부를 거절했습니다 — 끝까지 둬라!' : 'AI가 무승부를 거절했습니다 — 게임이 계속됩니다!'); }
   gameOver = true; aiLearn(0); updateTurn(); ctlRender();
   showDrawOverlay(boss ? '원준: "더 이상 수가 안 보이나 보군." — 합의 무승부' : '합의 무승부 — AI가 받아들였습니다');
 }
@@ -2157,10 +2158,11 @@ async function flipBack(wrap, rm) { // the board reassembles
 }
 function makesFive(r, c, p) { board[r][c] = p; const w = checkWin(r, c); board[r][c] = 0; return !!w; }
 
-// Easter egg: the boss is about to make five -> its stone blinks, "300번 내리쳐라!" + 3, 2, 1, then EGG_MS of taps anywhere.
+// Easter egg: the boss is about to make five -> its stone blinks, "300번 내리쳐라!" (PC 100번) + 3, 2, 1, then EGG_MS of taps anywhere.
 // EGG_TAPS taps = I flip the table: game void (score unchanged, learned as the boss's win), new game with the same colours.
 // Fewer = the boss laughs and plays the five. Once per AI match (reset in selectColor), boss only.
-const EGG_TAPS = 300, EGG_MS = 10000;
+document.addEventListener('gesturestart', e => e.preventDefault()); // iOS Safari ignores user-scalable=no for pinch zoom
+const EGG_PC = matchMedia('(pointer: fine)').matches, EGG_TAPS = EGG_PC ? 100 : 300, EGG_MS = 10000; // PC (mouse or Space) 100, touch 300
 let eggUsed = false;
 const pause = (ms) => new Promise(r => setTimeout(r, ms));
 async function bossEgg(move) {
@@ -2185,7 +2187,7 @@ async function bossEgg(move) {
   bar.style.transition = rm ? 'none' : 'width 1s ease-out';
   requestAnimationFrame(() => requestAnimationFrame(() => { bar.style.width = '100%'; }));
   await hold(1000);
-  if (!quit) sub.textContent = matchMedia('(pointer: fine)').matches ? '클릭하거나 스페이스바를 누르세요!' : '바둑판을 탭하세요!'; // PC: mouse clicks and Space both count
+  if (!quit) sub.textContent = EGG_PC ? '클릭하거나 스페이스바를 누르세요!' : '바둑판을 탭하세요!'; // PC: mouse clicks and Space both count
   for (const n of [3, 2, 1]) { if (quit) break; num.textContent = n; await hold(1000); }
   bar.style.transition = 'none';
   let taps = 0;
