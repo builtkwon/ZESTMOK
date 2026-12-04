@@ -173,11 +173,43 @@
       b[x][y] = p;
       const u = run(b, x, y, dr, dc, p);
       const lr = x + dr * (u.lo - 1), lc = y + dc * (u.lo - 1), hr = x + dr * (u.hi + 1), hc = y + dc * (u.hi + 1);
-      const open = u.n === 4 && inside(lr, lc) && !b[lr][lc] && inside(hr, hc) && !b[hr][hc];
+      // open = both ends make a real five: for Korean black an end that makes six (overline) does not count
+      const rule = p === 1 && koreanBlack;
+      const open = u.n === 4 && inside(lr, lc) && !b[lr][lc] && inside(hr, hc) && !b[hr][hc] && (!rule || (exactFive(b, lr, lc, p) && exactFive(b, hr, hc, p)));
       b[x][y] = 0;
       if (open && !(p === 1 && koreanBlack && forbidden(b, x, y))) out.push([x, y]);
     }
     return out;
+  }
+  // q to move against p's open three at (r,c) (stone placed): can q hold? Sound side: unsure (depth / time out) = held.
+  // Replies: q's own five or VCF; any cell on the three's lines, then p must still have a VCT; a counter-four, p blocks,
+  // and q is to move again (the three still stands).
+  function threeHeld(b, p, r, c, d, dl) {
+    if (d <= 0 || Date.now() > dl.t) return true;
+    const q = 3 - p, rule = koreanBlack && p === 1, qrule = koreanBlack && q === 1;
+    if (anyFive(b, q, qrule) || vcf(b, q, 12, dl)) return true;
+    for (const [dr, dc] of DIRS) for (let k = -4; k <= 4; k++) {
+      const x = r + dr * k, y = c + dc * k;
+      if (!inside(x, y) || b[x][y] || (qrule && forbidden(b, x, y))) continue;
+      b[x][y] = q;
+      const held = !vct(b, p, d - 1, dl);
+      b[x][y] = 0;
+      if (held) return true;
+    }
+    for (const [x, y] of fourCells(b, q)) {
+      if (qrule && forbidden(b, x, y)) continue;
+      b[x][y] = q;
+      const f = fiveCells(b, x, y, q, qrule);
+      let held = f.length >= 2;
+      if (f.length === 1) {
+        const [fr, fc] = f[0];
+        if (rule && forbidden(b, fr, fc)) held = true; // p (black) may not block there
+        else { b[fr][fc] = p; held = !made5(b, fr, fc, p, rule) && (!openFourNear(b, p, r, c).length || threeHeld(b, p, r, c, d - 1, dl)); b[fr][fc] = 0; } // three gone after the block = q is free
+      }
+      b[x][y] = 0;
+      if (held) return true;
+    }
+    return false;
   }
   function nearCells(b) {
     const seen = new Uint8Array(N * N), out = [];
@@ -215,30 +247,7 @@
       if (rule && forbidden(b, r, c)) continue;
       b[r][c] = p;
       let win = false;
-      if (openFourNear(b, p, r, c).length) { // it is an open three: every defense must still lose
-        win = true;
-        for (const [dr, dc] of DIRS) for (let k = -4; k <= 4 && win; k++) {
-          const x = r + dr * k, y = c + dc * k;
-          if (!inside(x, y) || b[x][y] || (qrule && forbidden(b, x, y))) continue;
-          b[x][y] = q;
-          if (!openFourNear(b, p, r, c).length && !vct(b, p, d - 1, dl)) win = false; // a reply that stops the open four and survives
-          b[x][y] = 0;
-        }
-        // defender counter-fours: each forces p to block, then p must still win
-        if (win) for (const [x, y] of fourCells(b, q)) {
-          if (qrule && forbidden(b, x, y)) continue;
-          b[x][y] = q;
-          const f = fiveCells(b, x, y, q, qrule);
-          let holds = false;
-          if (f.length >= 2) holds = true; // defender wins outright
-          else if (f.length === 1) {
-            const [fr, fc] = f[0];
-            if (!(rule && forbidden(b, fr, fc))) { b[fr][fc] = p; holds = !made5(b, fr, fc, p, rule) && !vct(b, p, d - 1, dl); b[fr][fc] = 0; }
-          }
-          b[x][y] = 0;
-          if (holds) { win = false; break; }
-        }
-      }
+      if (openFourNear(b, p, r, c).length) win = !threeHeld(b, p, r, c, d, dl); // an open three: every defense must still lose
       b[r][c] = 0;
       if (win) return { row: r, col: c };
     }
