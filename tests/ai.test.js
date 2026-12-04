@@ -244,4 +244,13 @@ assert(worst < 3500, "move too slow");
   const k4 = empty(); put(k4, 2, [[7, 4], [7, 5], [7, 6], [7, 7]]); put(k4, 1, [[7, 3], [8, 5], [8, 6]]);
   const mk = bestMove(k4, 1, 'boss'); assert(mk.row === 7 && mk.col === 8, 'boss blocks the five');
 }
+{ // exact-position book entry ('=' + posKey) works near the edge, where the translated book is skipped
+  const AI = require('../ai.js'), b = Array.from({ length: 15 }, () => Array(15).fill(0));
+  b[0][0] = 1; b[1][1] = 2; b[7][7] = 1; b[8][8] = 2;
+  AI.setMemory({ avoid: {}, hum: {}, streak: 0 }); AI.setOpening({ ['=' + AI.posKey(b, 1)]: '3,4' });
+  const m = AI.bookMove(b, 1); assert(m && m.row === 3 && m.col === 4, 'exact book entry near the edge');
+  AI.setMemory({ avoid: { [AI.posKey(b, 1)]: ['3,4'] }, hum: {}, streak: 0 });
+  assert(!AI.bookMove(b, 1), 'exact book entry skipped when lost with before');
+  AI.setMemory({ avoid: {}, hum: {}, streak: 0 }); AI.setOpening({});
+}
 console.log('ok');
