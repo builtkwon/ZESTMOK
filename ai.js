@@ -399,6 +399,11 @@
   const setOpening = (m) => { opening = m || {}; };
   const edgeOk = (r, c) => r >= 2 && r <= N - 3 && c >= 2 && c <= N - 3;
   function bookMove(b, p) {
+    const ex = opening['=' + posKey(b, p)]; // exact position (near the edge too), from real games: tools/engine/fix-book.js
+    if (ex) {
+      const [r, c] = ex.split(',').map(Number), key = posKey(b, p);
+      if (inside(r, c) && !b[r][c] && !(p === 1 && forbidden(b, r, c)) && !(mem.avoid[key] || []).includes(ex) && !(book.avoid[key] || []).includes(ex)) return { row: r, col: c };
+    }
     for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (b[r][c] && !edgeOk(r, c)) return null;
     const k = canon(b), m = opening[k.key];
     if (!m) return null;
