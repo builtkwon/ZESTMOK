@@ -22,6 +22,18 @@ BOOK_URL=<웹 앱 URL> BOOK_KEY=<키> node tools/build-book.js "<시드 파일>"
 node tools/build-book.js --rows boss-games.json "<시드 파일>"
 ```
 
+## 주간 점검 (유저 승률 + 진 판 대응)
+
+보스 세기는 Rapfi 상대 성적보다 실제 유저 승률로 판단한다. 주 1회:
+
+```
+node tools/boss-report.js boss-games.json "<지난 점검 시각, 예: 2026-12-04 16:40>"   # 날짜별 유저 승률 + rows-since.json
+RAPFI=<pbrain-rapfi> node tools/engine/grade-human.js rows-since.json   # 새 판의 보스 실수 채점 (PC)
+node tools/engine/fix-book.js grade-human.jsonl                          # 실수 국면을 ai-open.js 정석에 추가 → PR·배포
+```
+
+2026-12-06 첫 점검: 10수 이상 131판. 유저 승률 11/27~12/3 19/118(16%), 12/4 11/13(한 사람이 같은 수순 반복, #41·#42로 대응). #42 배포(12/4 16:32) 뒤 기록 0판.
+
 첫 `ai-book.js`는 사용자가 브라우저에서 뽑은 `ohohmok.txt`(zestmok 데이터 포함)를 시드로 만들었다. 시드 파일은 저장소 밖에 둔다. 다시 만들 때도 같은 시드를 넘겨야 그 내용이 남는다.
 
 ## 시트 만들기 (한 번)
